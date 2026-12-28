@@ -1,0 +1,53 @@
+workflows:
+  nuvio-1-4-2-ipa:
+    name: Compiler Nuvio 1.4.2
+    instance_type: mac_mini_m2 # Rapide et inclus dans les 500 min/mois gratuites
+    max_build_duration: 120
+    environment:
+      node: 20
+      xcode: latest # Si 26.2 n'est pas encore listé sur Codemagic, remplace par "latest" ou "26"
+      vars:
+        NODE_ENV: production
+        SENTRY_DISABLE_AUTO_UPLOAD: "true"
+    scripts:
+      - name: Recuperer le code de la 1.4.2
+        script: |
+          git fetch origin
+          git checkout 837decd9bdc818aa8f65b6ab19b77104403b93db
+
+      - name: Verifier Xcode
+        script: |
+          xcodebuild -version
+
+      - name: Installer les dependances
+        script: |
+          npm ci --legacy-peer-deps --include=dev
+
+      - name: Recuperer KSPlayer
+        script: |
+          git clone https://github.com/kingslay/KSPlayer.git KSPlayer
+          git -C KSPlayer checkout db2d75bb79a3b76915bf0d6cbe06ddd26468a650
+
+      - name: Installer les Pods
+        script: |
+          cd ios && pod install
+
+      - name: Compiler sans signature
+        script: |
+          set -o pipefail
+          xcodebuild -workspace ios/Nuvio.xcworkspace -scheme Nuvio \
+            -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tee xcodebuild.log | grep -E "error:|BUILD "
+
+      - name: Creer le fichier IPA
+        script: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/Nuvio.app Payload/
+          rm -rf Payload/Nuvio.app/PlugIns
+          zip -qry Nuvio-1.4.2.ipa Payload
+
+    artifacts:
+      - Nuvio-1.4.2.ipa
+      - xcodebuild.log
