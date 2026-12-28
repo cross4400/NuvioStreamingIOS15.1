@@ -20,6 +20,12 @@ jobs:
         with:
           node-version: 20
 
+      - name: Choisir Xcode 26
+        run: |
+          ls /Applications | grep Xcode
+          sudo xcode-select -s /Applications/Xcode_26.2.app
+          xcodebuild -version
+      
       - name: Installer les dependances
         run: npm ci --legacy-peer-deps --include=dev
         
