@@ -1,0 +1,56 @@
+name: Compiler Nuvio 1.4.2
+
+on:
+  workflow_dispatch:
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 120
+    env:
+      NODE_ENV: production
+      SENTRY_DISABLE_AUTO_UPLOAD: "true"
+    steps:
+      - name: Recuperer le code de la 1.4.2
+        uses: actions/checkout@v4
+        with:
+          ref: 837decd9bdc818aa8f65b6ab19b77104403b93db
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Installer les dependances
+        run: npm ci --legacy-peer-deps --include=dev
+
+      - name: Installer les Pods
+        run: cd ios && pod install
+
+      - name: Compiler sans signature
+        run: |
+          set -o pipefail
+          xcodebuild -workspace ios/Nuvio.xcworkspace -scheme Nuvio \
+            -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tee xcodebuild.log | grep -E "error:|BUILD " 
+
+      - name: Creer le fichier IPA
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/Nuvio.app Payload/
+          rm -rf Payload/Nuvio.app/PlugIns
+          zip -qry Nuvio-1.4.2.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nuvio-1.4.2-ipa
+          path: Nuvio-1.4.2.ipa
+
+      - name: Garder le journal en cas d'echec
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: journal
+          path: xcodebuild.log
+          if-no-files-found: ignore
