@@ -22,7 +22,12 @@ jobs:
 
       - name: Installer les dependances
         run: npm ci --legacy-peer-deps --include=dev
-
+        
+      - name: Recuperer KSPlayer
+        run: |
+          git clone https://github.com/kingslay/KSPlayer.git KSPlayer
+          git -C KSPlayer checkout db2d75bb79a3b76915bf0d6cbe06ddd26468a650
+          
       - name: Installer les Pods
         run: cd ios && pod install
 
